@@ -37,6 +37,7 @@ If you don't have a server to run this script and simply just want to use it for
 ## Supported Games
 - [x] Honkai Impact 3rd (Daily Check-In only)
 - [x] Tears of Themis (Daily Check-In only)
+- [x] Petit Planet (Daily Check-In and Code Redeems)
 - [x] Genshin Impact
 - [x] Honkai: Star Rail
 - [x] Zenless Zone Zero
@@ -50,6 +51,10 @@ to an IANA timezone such as `America/New_York` to use local time with daylight-s
 
 - **Tears of Themis**:
   - **Daily check-in**: Runs every midnight local time.
+
+- **Petit Planet**:
+  - **Daily check-in**: Runs every midnight local time.
+  - **Code Redeems**: Search for codes and redeem them automatically.
 
 - **Genshin Impact**:
   - **Daily check-in**: Runs every midnight local time.
@@ -218,6 +223,8 @@ in `cookies`, a warning is logged and that account is skipped.
 
 ## Notifications Setup
 For setting up Discord or Telegram notifications, refer to the [setup folder](https://github.com/torikushiii/hoyolab-auto/tree/main/setup).
+
+Discord and Telegram bot commands can be restricted per platform with `allowedUserIds` in `config.json5` (see `default.config.json5`). On Discord, while it is empty any user who can message the bot can run commands, so set it if the bot is reachable by others. On Telegram, while it is empty only messages/callbacks from the configured `chatId` chat are accepted.
 
 [Gotify notifications](./setup/GOTIFY.md) are also supported. Configure a `gotify`
 platform with your server URL and application token to receive check-in results,

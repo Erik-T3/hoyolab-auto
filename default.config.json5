@@ -11,6 +11,10 @@
     testNotification: {
         enabled: false, // Set to false if you don't want to receive test notifications on startup
     },
+    // Optional: fetch auto-redeem codes from your own hoyoverse-api instance instead of
+    // api.ennead.cc (https://github.com/torikushiii/hoyoverse-api). A base URL, or a list
+    // tried in order, e.g. ['https://example.com/mihoyo', 'https://api.ennead.cc/mihoyo']
+    // codeApi: '',
     notifications: {
         // 'all' = notify every check-in result, 'failures' = only notify when a check-in fails, 'none' = never notify
         checkIn: 'all',
@@ -22,6 +26,10 @@
             type: 'discord', // This platform is optional, only use this if you have want to access commands via Discord bot
             botId: '123', // Your Discord bot ID
             token: '(YOUR_DISCORD_BOT_TOKEN)',
+            // OPTIONAL but strongly recommended if anyone else can reach this bot: Discord user IDs (strings)
+            // allowed to run commands via this bot, e.g. ['123456789']. While empty, ANY user who can message
+            // the bot (any server, channel or DM it can see) can run prefix and slash commands on your accounts.
+            allowedUserIds: [],
         },
         {
             id: 2,
@@ -29,6 +37,12 @@
             type: 'telegram',
             chatId: 123, // You can follow this guide to create a bot: https://github.com/torikushiii/hoyolab-auto/blob/main/setup/TELEGRAM.md
             token: '(YOUR_TELEGRAM_BOT_TOKEN)',
+            // OPTIONAL: Telegram user IDs (numbers or strings) allowed to run commands, e.g. [123456789].
+            // While empty, only messages/callbacks from the configured chatId chat are accepted (a private
+            // chatId is your own user ID). Set this to also allow listed users in other chats, or to restrict
+            // a group chatId to listed users. While unset, anyone who DMs the bot is rejected unless that
+            // DM is the configured chatId chat.
+            allowedUserIds: [],
             disableNotification: false, // Set to true if you want to disable notification for Telegram bot (sounds, vibration, etc.)
         },
         {
@@ -107,11 +121,9 @@
             data: [
                 {
                     cookie: '',
-                    // Enable this if you want to automatically redeem codes
-                    // Please note that if you have one account with characters in multiple servers
-                    // the code will be redeemed but you won't get the reward
-                    // so please be careful when enabling this, and only enable it on the account that you want to redeem the code
-                    redeemCode: false,
+                    redeemCode: false, // Auto-redeem codes. Multiple servers? Set mainRegion/redeemRegions below
+                    mainRegion: 'default', // Server to redeem on first, 'default' = HoYoLAB card character. See docs/REDEEM_REGIONS.md
+                    redeemRegions: [], // Extra servers to also redeem on, e.g. ['os_usa', 'os_asia']
                     dailiesCheck: true, // Enable this if you want to get reminded to do your daily commissions
                     weekliesCheck: true, // Enable this if you want to get reminded to do your weeklies
                     realm: {
@@ -131,7 +143,7 @@
                         check: false, // NOT CURRENTLY SUPPORTED - Genshin uses a different API structure
                     },
                     hilichurl: {
-                        check: false, // Enable to auto-complete Hilichurl Machine Workshop tasks and exchange for Primogems
+                        check: false, // Enable to auto-complete Hilichurl Machine Workshop tasks and exchange for Primogems. Links your mainRegion character to the event automatically
                         redeem: true, // Auto-redeem primogem codes obtained from exchange
                     },
                     discord: {
@@ -281,6 +293,23 @@
                         // e.g userId: '123456789'
                         userId: null,
                     }
+                },
+            ],
+        },
+        {
+            id: 6,
+            active: false, // Set to true if you want to enable Petit Planet (works with the same cookie as Genshin Impact)
+            type: 'petit',
+            data: [
+                {
+                    cookie: '',
+                    redeemCode: false, // Auto-redeem codes. Multiple servers? Set mainRegion/redeemRegions below
+                    mainRegion: 'default', // Server to redeem on first, 'default' = HoYoLAB card character. See docs/REDEEM_REGIONS.md
+                    redeemRegions: [], // Extra servers to also redeem on, e.g. ['prod_official_us', 'prod_official_asia']
+                    discord: {
+                        userId: null,
+                    },
+                    allowedPlatforms: null,
                 },
             ],
         },

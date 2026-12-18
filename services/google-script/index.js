@@ -30,6 +30,13 @@ const config = {
 			// "account_cookie_2",
 			// ... more account cookies
 		]
+	},
+	petit: {
+		data: [
+			// "account_cookie_1",
+			// "account_cookie_2",
+			// ... more account cookies
+		]
 	}
 };
 
@@ -129,14 +136,36 @@ const DEFAULT_CONSTANTS = {
 			home: "https://sg-public-api.hoyolab.com/event/luna/zzz/os/home",
 			sign: "https://sg-public-api.hoyolab.com/event/luna/zzz/os/sign"
 		}
+	},
+	petit: {
+		ACT_ID: "e202611201450041",
+		successMessage: "Successfully signed in",
+		signedMessage: "Already signed in today",
+		game: "Petit Planet",
+		gameId: 10,
+		assets: {
+			author: "Petit Planet",
+			game: "Petit Planet",
+			icon: "https://fastcdn.hoyoverse.com/static-resource-v2/2026/12/03/34b01ca99f5cb3b9e18a96a147f9d86f_515892514686235205.png"
+		},
+		url: {
+			info: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/info",
+			home: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/home",
+			sign: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/sign"
+		}
 	}
 };
+
+const GAMES = Object.keys(DEFAULT_CONSTANTS);
+const CODE_REDEMPTION_UNSUPPORTED = new Set(["honkai"]);
+const NO_CHARACTER_RETCODE = -10002;
 
 // Web redemption pages, used to offer a manual fallback when redemption fails
 const REDEMPTION_LINKS = {
 	genshin: "https://genshin.hoyoverse.com/en/gift",
 	starrail: "https://hsr.hoyoverse.com/gift",
-	zenless: "https://zenless.hoyoverse.com/redemption"
+	zenless: "https://zenless.hoyoverse.com/redemption",
+	petit: "https://planet.hoyoverse.com/en-us/redeem"
 };
 
 const REDEEM_ERROR_MESSAGES = {
@@ -393,6 +422,10 @@ class Game {
 				updateAuthenticationAlert(this, cookieData, "check-in", true);
 			}
 
+			if (data.retcode === NO_CHARACTER_RETCODE) {
+				console.warn(`${this.fullName}:sign`, t `No ${this.fullName} character found, create one in-game first`);
+				return { success: false };
+			}
 			if (response.getResponseCode() !== 200 || data.retcode !== 0) {
 				console.error(`${this.fullName}:sign`, t("Failed to sign in."), data);
 				return { success: false };
@@ -414,6 +447,8 @@ class Game {
 				return "hk4e";
 			case "zenless":
 				return "zzz";
+			case "petit":
+				return "hyg";
 			default:
 				return "";
 		}
@@ -516,11 +551,13 @@ class Game {
 			case "os_euro":
 			case "prod_gf_eu":
 			case "prod_official_eur":
+			case "prod_official_eu":
 				return "EU";
 			case "usa01":
 			case "os_usa":
 			case "prod_gf_us":
 			case "prod_official_usa":
+			case "prod_official_us":
 				return "NA";
 			default:
 				return "Unknown";
@@ -605,6 +642,7 @@ class Game {
 			case "genshin": return "genshin";
 			case "starrail": return "starrail";
 			case "zenless": return "zenless";
+			case "petit": return "petitplanet";
 			default: throw new Error(t `Unknown game: ${this.name}`);
 		}
 	}
@@ -616,14 +654,32 @@ class Game {
 			? codeEntry.rewards
 			: [];
 
-		const url = this.getRedemptionUrl(account, code);
+		const isPetit = this.name === "petit";
+		const url = isPetit ? this.getBaseRedemptionUrl() : this.getRedemptionUrl(account, code);
 		const options = {
-			method: this.name === "starrail" ? "POST" : "GET",
+			method: (this.name === "starrail" || isPetit) ? "POST" : "GET",
 			muteHttpExceptions: true,
 			headers: {
 				"User-Agent": this.userAgent,
-				Cookie: account.cookie
-			}
+				Cookie: account.cookie,
+				...(isPetit && {
+					Origin: "https://planet.hoyoverse.com",
+					Referer: "https://planet.hoyoverse.com/"
+				})
+			},
+			...(isPetit && {
+				contentType: "application/json",
+				payload: JSON.stringify({
+					t: Date.now(),
+					lang: "en",
+					uid: account.uid,
+					region: this.mapToInternalRegion(account.region),
+					cdkey: code,
+					game_biz: "hyg_global",
+					platform: "4",
+					device_uuid: Utilities.getUuid()
+				})
+			})
 		};
 
 		try {
@@ -664,6 +720,18 @@ class Game {
 					authenticationFailed,
 					retryable: authenticationFailed || RETRYABLE_REDEEM_RETCODES.includes(data.retcode),
 					message: (REDEEM_ERROR_MESSAGES[data.retcode] && t(REDEEM_ERROR_MESSAGES[data.retcode])) || data.message || t `Unknown error (retcode ${data.retcode})`
+				};
+			}
+
+			if (data.data?.gee_test_param?.should_pop_verify) {
+				console.error(t `Code ${code} redemption failed for ${target}:`, data);
+				return {
+					code,
+					rewards,
+					success: false,
+					authenticationFailed: false,
+					retryable: false,
+					message: t("Captcha required, please redeem manually")
 				};
 			}
 
@@ -709,6 +777,9 @@ class Game {
 			case "zenless":
 				params.push("game_biz=nap_global");
 				break;
+			case "petit":
+				params.push("game_biz=hyg_global");
+				break;
 		}
 
 		return `${baseUrl}?${params.join("&")}`;
@@ -733,6 +804,12 @@ class Game {
 				SEA: "prod_gf_jp",
 				EU: "prod_gf_eu",
 				NA: "prod_gf_us"
+			},
+			petit: {
+				NA: "prod_official_us",
+				EU: "prod_official_eu",
+				SEA: "prod_official_asia",
+				TW: "prod_official_cht"
 			}
 		};
 
@@ -754,6 +831,7 @@ class Game {
 			case "genshin": return "https://sg-hk4e-api.hoyoverse.com/common/apicdkey/api/webExchangeCdkey";
 			case "starrail": return "https://sg-hkrpg-api.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk";
 			case "zenless": return "https://public-operation-nap.hoyoverse.com/common/apicdkey/api/webExchangeCdkey";
+			case "petit": return "https://hyg-sdk-os.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk";
 			default: throw new Error(t `Unknown game: ${this.name}`);
 		}
 	}
@@ -815,7 +893,7 @@ function checkInGame (gameName) {
 			// Only attempt code redemption if enabled in config
 			if (config.enableCodeRedemption) {
 				for (const account of game.redemptionAccounts) {
-					if (gameName === "honkai") {
+					if (CODE_REDEMPTION_UNSUPPORTED.has(gameName)) {
 						continue;
 					}
 
@@ -1122,7 +1200,7 @@ function buildCodeRedeemEmbed (game, account, assets, results) {
 
 // Read-only activity; this does not refresh tokens or guarantee a longer session.
 async function keepAliveCookies () {
-	for (const gameName of ["genshin", "honkai", "starrail", "zenless"]) {
+	for (const gameName of GAMES) {
 		const accounts = config[gameName]?.data || [];
 		if (accounts.length === 0) {
 			continue;
@@ -1154,9 +1232,7 @@ function removeCookieKeepAlive () {
 }
 
 function checkInAllGames () {
-	const games = ["genshin", "honkai", "starrail", "zenless"];
-
-	return Promise.all(games.map(checkInGame))
+	return Promise.all(GAMES.map(checkInGame))
 		.then((results) => {
 			console.log(t("All games checked in successfully"));
 			return results.flat();
@@ -1167,16 +1243,15 @@ function checkInAllGames () {
 }
 
 function manuallyRedeemCodes (gameName, forceRedeem = false) {
-	if (![
-		"genshin", "honkai", "starrail", "zenless"
-	].includes(gameName)) {
-		console.error(t `Invalid game name: ${gameName}. Must be one of: genshin, honkai, starrail, zenless`);
+	if (!GAMES.includes(gameName)) {
+		console.error(t `Invalid game name: ${gameName}. Must be one of: ${GAMES.join(", ")}`);
 		return Promise.reject(new Error(t `Invalid game name: ${gameName}`));
 	}
 
-	if (gameName === "honkai") {
-		console.warn(t("Code redemption is not supported for Honkai Impact 3rd"));
-		return Promise.resolve({ success: false, message: t("Code redemption is not supported for Honkai Impact 3rd") });
+	if (CODE_REDEMPTION_UNSUPPORTED.has(gameName)) {
+		const message = t `Code redemption is not supported for ${DEFAULT_CONSTANTS[gameName].game}`;
+		console.warn(message);
+		return Promise.resolve({ success: false, message });
 	}
 
 	// Check if code redemption is enabled (can be bypassed with forceRedeem)
@@ -1254,6 +1329,10 @@ function redeemStarRailCodes () {
 
 function redeemZenlessCodes () {
 	return manuallyRedeemCodes("zenless", false);
+}
+
+function redeemPetitPlanetCodes () {
+	return manuallyRedeemCodes("petit", false);
 }
 
 // Uses the same catalog and formatter as the Node.js application and setup page.
